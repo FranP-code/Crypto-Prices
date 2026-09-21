@@ -1,198 +1,171 @@
-import React, { useState } from 'react';
-import { Grid } from '@mui/material';
-import styled from 'styled-components';
-import CryptoGalleryItem from './CryptoGalleryItem';
+import React, { useState } from "react";
+import { Grid } from "@mui/material";
+import styled from "styled-components";
+import CryptoGalleryItem from "./CryptoGalleryItem";
 
-import moment from 'moment';
-import getCryptocurrencyData from './API calls/getCryptocurrencyData';
-import getCryptoPrices from './API calls/getCryptoPrices';
+import moment from "moment";
+import getCryptocurrencyData from "./API calls/getCryptocurrencyData";
+import getCryptoPrices from "./API calls/getCryptoPrices";
 
-const CryptoGallery = ({setLoading, setLoadingURL, loading}) => {
+const CryptoGallery = ({ setLoading, setLoadingURL, loading }) => {
+	const CryptosStyles = styled.div`
+		position: relative;
 
-    const CryptosStyles = styled.div`
+		/* height: ${(props) => (props.loading ? "1px" : "auto")}; */
 
-        position: relative;
-        
-        /* height: ${props => props.loading ? '1px' : 'auto'}; */
+		z-index: 100;
 
-        z-index: 100;
+		margin-top: 5vh;
 
-        margin-top: 5vh;
+		.grid {
+			padding: 0px 10vw;
+		}
 
-        .grid {
+		.item {
+			/* width: 100px; */
+			height: 100px;
 
-            padding: 0px 10vw;
-        }
+			background: #101116;
+		}
+	`;
+	const CryptoStyles = styled(Grid)`
+		// https://stackoverflow.com/questions/68248337/how-to-override-material-ui-css-with-styled-component
 
-        .item {
+		.card {
+			background: rgba(78, 159, 255, 0);
+			backdrop-filter: blur(14px);
+			-webkit-backdrop-filter: blur(14px);
+		}
 
-            /* width: 100px; */
-            height: 100px;
+		.container {
+			background: rgba(78, 159, 255, 0.25);
+			backdrop-filter: blur(14px);
+			-webkit-backdrop-filter: blur(14px);
+			border-radius: 10px;
+			border: 1px solid rgba(255, 255, 255, 0.18);
+			/* height: 80vh; */
+			user-select: none;
+			cursor: pointer;
+			transition: 0.25s ease-in-out;
 
-            background: #101116;
-        }
-    `
-    const CryptoStyles = styled(Grid)` // https://stackoverflow.com/questions/68248337/how-to-override-material-ui-css-with-styled-component
+			:hover {
+				background: #21202950;
+			}
 
-        .card {
+			.line {
+				/* height: 38vh !important; */
+				/* width: 54.19vh !important;  */
+				margin-top: 10vh;
+				/* margin-bottom: 5vh; */
+				/* margin-bottom: 10vh; */
+				cursor: initial;
+			}
+		}
+	`;
+	const [cryptosPrices, setCryptosPrices] = useState(false);
+	const [cryptosList, setCryptosList] = useState(false);
 
-            background: rgba( 78, 159, 255, 0);
-            backdrop-filter: blur( 14px );
-                -webkit-backdrop-filter: blur( 14px );
+	const [dates, setDates] = useState([]);
 
-            
-        }
+	const generateArrayOfDates = () => {
+		//Generate array of dates
 
-        .container {
-            background: rgba( 78, 159, 255, 0.25 );
-            backdrop-filter: blur( 14px );
-            -webkit-backdrop-filter: blur( 14px );
-            border-radius: 10px;
-            border: 1px solid rgba( 255, 255, 255, 0.18 );
-            /* height: 80vh; */
-            user-select: none;
-            cursor: pointer;
-            transition: 0.25s ease-in-out;
+		let datesArray = [];
 
-            :hover {
-                background: #21202950;
-            }
+		for (let i = 0; i < 7; i++) {
+			datesArray.push(moment().subtract(i, "days").format("DD-MM"));
+		}
 
-            .line {
+		datesArray.reverse();
+		return datesArray;
+	};
 
-                /* height: 38vh !important; */
-                /* width: 54.19vh !important;  */
-                margin-top: 10vh;
-                /* margin-bottom: 5vh; */
-                /* margin-bottom: 10vh; */
-                cursor: initial;
-            }
-        }
-    `
-    const [cryptosPrices, setCryptosPrices] = useState(false)
-    const [cryptosList, setCryptosList] = useState(false)
+	const effectHandler = async () => {
+		const data = await getCryptocurrencyData();
+		setCryptosList(data);
 
-    const [dates, setDates] = useState([])    
+		const lastDayPrices = localStorage.getItem("lastDayPrices");
+		const actualDay = moment().format("DD-MM-YYYY");
 
-    const generateArrayOfDates = () => {
+		setDates(generateArrayOfDates());
 
-        //Generate array of dates
+		// In the case the las day prices are today, just restore them from Local Storage
+		if (lastDayPrices === actualDay) {
+			const prices = JSON.parse(localStorage.getItem("prices"));
 
-        let datesArray = []
+			setCryptosPrices(prices);
 
-        for (let i = 0; i < 7; i++) {
-            
-            datesArray.push(moment().subtract(i, 'days').format('DD-MM')) 
-        }
+			return;
+		}
 
-        datesArray.reverse()
-        return datesArray
-    }
+		// If not, extract all them from the API
 
-    const effectHandler = async () => {
+		let cryptoPricesCopy = [];
 
-        const data = await getCryptocurrencyData()
-        setCryptosList(data)
+		async function asyncForEach(array, callback) {
+			for (let i = 0; i < array?.length; i++) {
+				await callback(array[i], i, array);
+			}
+		} // Credits https://codeburst.io/javascript-async-await-with-foreach-b6ba62bbf404
 
-        const lastDayPrices = localStorage.getItem('lastDayPrices')
-        const actualDay = moment().format('DD-MM-YYYY')
+		await asyncForEach(data, async (object) => {
+			setLoadingURL(object.image);
 
-        setDates(generateArrayOfDates())
+			let requestData = await getCryptoPrices(object);
 
-        // In the case the las day prices are today, just restore them from Local Storage
-        if (lastDayPrices === actualDay) {
+			requestData = requestData?.map((arr) => {
+				return [arr[1], arr[1]];
+			});
 
-            const prices = JSON.parse(localStorage.getItem('prices'))
+			let objectResult = {};
+			objectResult[object.id] = {};
+			objectResult[object.id].prices = requestData;
+			cryptoPricesCopy.push(objectResult);
+		});
 
-            setCryptosPrices(prices)
-            
-            return
-        }
+		await setCryptosPrices(await cryptoPricesCopy);
+	};
 
-        // If not, extract all them from the API
+	React.useEffect(() => {
+		effectHandler();
+	}, []);
 
-        let cryptoPricesCopy = []
+	React.useEffect(() => {
+		//Once prices are loaded into the state...
+		if (cryptosPrices) {
+			//Almacenate prices on LocalStorage
+			const jsonString = JSON.stringify(cryptosPrices);
+			localStorage.setItem("prices", jsonString);
 
-        async function asyncForEach(array, callback) {
-            for (let i = 0; i < array.length; i++) {
-              await callback(array[i], i, array);
-            }
-        } // Credits https://codeburst.io/javascript-async-await-with-foreach-b6ba62bbf404
-          
-        await asyncForEach(data, async (object) => {
+			//Almacenate actual day on LocalStorage
+			const actualDay = moment().format("DD-MM-YYYY");
+			localStorage.setItem("lastDayPrices", actualDay);
+		}
+	}, [cryptosPrices]);
 
-            setLoadingURL(object.image)
-
-            let requestData = await getCryptoPrices(object)
-
-            requestData = requestData.map(arr => {
-
-                return [arr[1], arr[1]]
-                
-            })
-
-
-            let objectResult = {}
-            objectResult[object.id] = {}
-            objectResult[object.id].prices = requestData
-            cryptoPricesCopy.push(objectResult)
-        })
-
-        await setCryptosPrices(await cryptoPricesCopy)
-    }
-    
-    React.useEffect(() => {
-        
-
-        effectHandler()
-        
-    }, [])
-
-    React.useEffect(() => {
-
-        //Once prices are loaded into the state...
-        if (cryptosPrices) {
-            
-            //Almacenate prices on LocalStorage
-            const jsonString = JSON.stringify(cryptosPrices)
-            localStorage.setItem('prices', jsonString)
-
-            //Almacenate actual day on LocalStorage
-            const actualDay = moment().format('DD-MM-YYYY')
-            localStorage.setItem('lastDayPrices', actualDay)
-        }    
-    }, [cryptosPrices])
-
-    return (
-        <>
-        {
-            cryptosPrices ? 
-                <CryptosStyles>
-                        <Grid container columnSpacing={4} rowSpacing={6} className='grid'>
-                            {
-                                cryptosList.map((crypto, index) => (
-                                    <CryptoGalleryItem
-                                        CryptoStyles={CryptoStyles}
-                                        data={crypto}
-                                        cryptoPrices={cryptosPrices[index]}
-                                        key={crypto.id}
-                                        dates={dates}
-
-                                        index={index}
-                                        cryptoListLength={cryptosList.length}
-
-                                        loading={loading}
-                                        setLoading={setLoading}
-                                    />                                    
-                                ))
-                            }
-                        </Grid>
-                </CryptosStyles>
-            : null
-        }
-
-        </>
-        );
+	return (
+		<>
+			{cryptosPrices ? (
+				<CryptosStyles>
+					<Grid container columnSpacing={4} rowSpacing={6} className="grid">
+						{cryptosList?.map((crypto, index) => (
+							<CryptoGalleryItem
+								CryptoStyles={CryptoStyles}
+								data={crypto}
+								cryptoPrices={cryptosPrices[index]}
+								key={crypto.id}
+								dates={dates}
+								index={index}
+								cryptoListLength={cryptosList.length}
+								loading={loading}
+								setLoading={setLoading}
+							/>
+						))}
+					</Grid>
+				</CryptosStyles>
+			) : null}
+		</>
+	);
 };
 
 export default CryptoGallery;
